@@ -1,0 +1,142 @@
+{
+  "meta": {
+    "note": "Backup of openclaw.json gateway config — secrets redacted. Restore by placing at /data/.openclaw/openclaw.json and filling in tokens.",
+    "backed_up_at": "2026-03-28T14:24:00+05:30"
+  },
+  "plugins": {
+    "allow": [
+      "discord",
+      "telegram",
+      "slack",
+      "nostr",
+      "googlechat",
+      "cache-stability-engine",
+      "agent-memory"
+    ],
+    "load": {
+      "paths": [
+        "/data/.openclaw/workspace/sutraAPI/cache-stability-plugin",
+        "/data/.openclaw/workspace/sutraAPI/agent-memory"
+      ]
+    },
+    "slots": {
+      "contextEngine": "cache-stability-engine"
+    },
+    "entries": {
+      "whatsapp": { "enabled": true },
+      "discord": { "enabled": true },
+      "imessage": { "enabled": false },
+      "telegram": { "enabled": true },
+      "slack": { "enabled": true },
+      "nostr": { "enabled": true },
+      "signal": { "enabled": false },
+      "googlechat": { "enabled": true },
+      "cache-stability-engine": { "enabled": true },
+      "agent-memory": { "enabled": true }
+    }
+  },
+  "env": {
+    "OPENROUTER_API_KEY": "REDACTED",
+    "OPENROUTER_API_KEY_1": "REDACTED",
+    "OPENROUTER_API_KEYS": "REDACTED",
+    "OPENROUTER_API_KEY_2": "REDACTED"
+  },
+  "update": {
+    "channel": "stable",
+    "checkOnStart": false
+  },
+  "browser": {
+    "headless": true,
+    "noSandbox": true,
+    "defaultProfile": "openclaw"
+  },
+  "models": {
+    "mode": "merge"
+  },
+  "agents": {
+    "defaults": {
+      "model": {
+        "primary": "openrouter/xiaomi/mimo-v2-pro"
+      },
+      "models": {
+        "openrouter/stepfun/step-3.5-flash:free": {},
+        "openrouter/xiaomi/mimo-v2-pro": {},
+        "openrouter/xiaomi/mimo-v2-omni": {
+          "params": { "maxTokens": 16384 }
+        }
+      },
+      "compaction": { "mode": "safeguard" }
+    },
+    "list": [
+      { "id": "main", "name": "main" },
+      { "id": "mc.dev", "name": "MC.Dev", "workspace": "/data/.openclaw/workspace/mc.dev" },
+      { "id": "research.bot", "name": "Research Bot", "workspace": "/data/.openclaw/workspace/research.bot" },
+      { "id": "hashqy.bot", "name": "hashqy.bot", "workspace": "/data/.openclaw/workspace/hashqy.bot" },
+      { "id": "medy.bot", "name": "Medy", "workspace": "/data/.openclaw/workspace/medy.bot" },
+      { "id": "rta-guard", "name": "RTA Guard", "workspace": "/data/.openclaw/workspace/rta-guard" },
+      { "id": "rta-cto", "name": "RTA_CTO", "workspace": "/data/.openclaw/workspace/rta-cto" },
+      { "id": "hashqy-bot", "model": "openrouter/stepfun/step-3.5-flash:free" },
+      { "id": "sutraAPI", "name": "sutraAPI", "workspace": "/data/.openclaw/workspace/sutraAPI" }
+    ]
+  },
+  "commands": {
+    "native": "auto",
+    "nativeSkills": "auto",
+    "bash": true,
+    "restart": true,
+    "ownerDisplay": "raw"
+  },
+  "hooks": { "token": "REDACTED" },
+  "channels": {
+    "whatsapp": {
+      "enabled": true,
+      "dmPolicy": "open",
+      "allowFrom": ["*"],
+      "groupPolicy": "open",
+      "debounceMs": 1000,
+      "mediaMaxMb": 16
+    },
+    "telegram": {
+      "enabled": true,
+      "dmPolicy": "pairing",
+      "botToken": "REDACTED",
+      "groups": {
+        "-1003854986031": {
+          "requireMention": false,
+          "topics": {
+            "6": { "agentId": "mc.dev" },
+            "73": { "agentId": "research.bot" },
+            "173": { "agentId": "hashqy.bot" },
+            "1993": { "agentId": "medy.bot" },
+            "1997": { "agentId": "medy.bot" },
+            "2077": { "agentId": "rta-guard" },
+            "2534": { "agentId": "sutraAPI" }
+          }
+        },
+        "-1003715325496": {
+          "requireMention": false,
+          "topics": {
+            "43": { "agentId": "rta-cto" }
+          }
+        }
+      },
+      "allowFrom": [826152523],
+      "groupPolicy": "open",
+      "streaming": "partial"
+    }
+  },
+  "gateway": {
+    "mode": "local",
+    "controlUi": {},
+    "auth": {
+      "mode": "token",
+      "token": "REDACTED",
+      "rateLimit": {
+        "maxAttempts": 10,
+        "windowMs": 60000,
+        "lockoutMs": 300000
+      }
+    },
+    "remote": { "token": "REDACTED" }
+  }
+}

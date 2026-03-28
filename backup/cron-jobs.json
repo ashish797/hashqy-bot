@@ -1,0 +1,56 @@
+[
+  {
+    "name": "blog-review",
+    "agentId": "hashqy-bot",
+    "schedule": {
+      "everyMs": 3600000,
+      "kind": "every"
+    },
+    "description": "QA check on recent posts + hourly progress report"
+  },
+  {
+    "name": "hashqy-uptime",
+    "agentId": "hashqy-bot",
+    "schedule": {
+      "everyMs": 1800000,
+      "kind": "every"
+    },
+    "description": "Site health check every 30min"
+  },
+  {
+    "name": "blog-batch",
+    "agentId": "hashqy-bot",
+    "schedule": {
+      "everyMs": 7200000,
+      "kind": "every"
+    },
+    "description": "Generate 5 SEO blog posts every 2 hours"
+  },
+  {
+    "name": "seo-optimizer",
+    "agentId": "hashqy-bot",
+    "schedule": {
+      "everyMs": 3600000,
+      "kind": "every"
+    },
+    "description": "Fix SEO metadata, add internal links, check broken posts"
+  },
+  {
+    "name": "world-news-batch",
+    "agentId": "hashqy-bot",
+    "schedule": {
+      "everyMs": 7200000,
+      "kind": "every"
+    },
+    "description": "Generate 10 world news articles every 2 hours"
+  },
+  {
+    "name": "404-monitor",
+    "agentId": "hashqy-bot",
+    "schedule": {
+      "everyMs": 86400000,
+      "kind": "every"
+    },
+    "description": "Daily check for 404s and broken links"
+  }
+]
