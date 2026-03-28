@@ -1,0 +1,336 @@
+{
+  "name": "hashqy.com — Blog Post to X/LinkedIn/Reddit",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      },
+      "id": "trigger-cron",
+      "name": "Every 15 min Check",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{$json.ghost_url}}/ghost/api/v4/admin/posts/?limit=3&order=published_at%20desc&fields=id,title,slug,url,excerpt,published_at,status",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "id": "fetch-posts",
+      "name": "Fetch Latest 3 Posts",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [220, 0],
+      "notes": "Uses Ghost Admin API. Set header auth:\nName: Authorization\nValue: Ghost <your_jwt_token>\n\nOr replace with a Code node that generates JWT."
+    },
+    {
+      "parameters": {
+        "jsCode": "// Generate Ghost JWT and set API URL\nconst crypto = require('crypto');\n\nconst ADMIN_KEY = '69bee5af67fcb025804cad77:853c29be08f9b8ef5f1af4e85006b06dc9b66b3596ddc198599d4b6b28c7dd31';\nconst API_URL = 'https://hashqy.com/ghost/api/v4/admin';\n\nconst [keyId, keySecret] = ADMIN_KEY.split(':');\nconst iat = Math.floor(Date.now() / 1000);\n\nconst header = { alg: 'HS256', typ: 'JWT', kid: keyId };\nconst payload = { iat, exp: iat + 300, aud: '/v4/admin/' };\n\nconst b64 = (obj) => Buffer.from(JSON.stringify(obj)).toString('base64url');\nconst token = `${b64(header)}.${b64(payload)}.${crypto.createHmac('sha256', Buffer.from(keySecret, 'hex')).update(`${b64(header)}.${b64(payload)}`).digest('base64url')}`;\n\nreturn [{ json: { ghost_auth: `Ghost ${token}`, ghost_url: API_URL } }];"
+      },
+      "id": "ghost-auth",
+      "name": "Generate Ghost JWT",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [220, 220]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{$json.ghost_url}}/posts/?limit=3&order=published_at%20desc&fields=id,title,slug,url,excerpt,published_at,status",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{$json.ghost_auth}}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "fetch-posts-v2",
+      "name": "Fetch Latest 3 Posts",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [440, 220]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Check if posts were already shared (using a simple file-based tracker)\n// Posts are passed through with a 'shared' flag\nconst posts = $input.all().map(item => item.json);\nconst postData = posts.length > 0 ? posts[0] : {};\nconst postsList = postData.posts || [];\n\n// Get the last shared post ID from workflow static data\nconst staticData = $getWorkflowStaticData('global');\nconst lastSharedId = staticData.lastSharedId || '';\n\n// Find posts newer than last shared\nconst newPosts = [];\nfor (const post of postsList) {\n  if (post.id === lastSharedId) break;\n  newPosts.push(post);\n}\n\n// Take top 3\nconst topPosts = newPosts.slice(0, 3);\n\nif (topPosts.length > 0) {\n  // Update tracker to newest post\n  staticData.lastSharedId = topPosts[0].id;\n}\n\nreturn topPosts.map(post => ({ json: post }));"
+      },
+      "id": "filter-new",
+      "name": "Filter New Posts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [660, 220]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "check-not-empty",
+              "leftValue": "={{ $json.title }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "isNotEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "has-posts",
+      "name": "New Posts?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [880, 220]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Format post for social media sharing\nconst post = $input.first().json;\n\n// Truncate for Twitter (280 chars)\nconst tweetText = post.title.length > 250 \n  ? post.title.slice(0, 247) + '...'\n  : post.title;\n\nconst tweet = `${tweetText}\\n\\n🔗 ${post.url}`;\n\n// LinkedIn post (longer, with description)\nconst linkedInPost = `${post.title}\\n\\n${post.excerpt || 'Latest from hashqy.com'}\\n\\n🔗 Read more: ${post.url}\\n\\n#AI #ArtificialIntelligence #Tech #MachineLearning`;\n\n// Reddit post\nconst redditTitle = post.title;\nconst redditUrl = post.url;\n\nreturn [{\n  json: {\n    tweet,\n    tweetText,\n    linkedInPost,\n    redditTitle,\n    redditUrl,\n    originalTitle: post.title,\n    originalUrl: post.url,\n    postSlug: post.slug\n  }\n}];"
+      },
+      "id": "format-posts",
+      "name": "Format for Social",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1100, 120]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.twitter.com/2/tweets",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "text",
+              "value": "={{ $json.tweet }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "post-twitter",
+      "name": "Post to X (Twitter)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1320, 0],
+      "notes": "Requires Twitter/X API v2 Bearer Token.\nSet header: Authorization: Bearer <your_token>\n\nOr use n8n's built-in Twitter node."
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.linkedin.com/v2/ugcPosts",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"author\": \"urn:li:person:YOUR_PERSON_URN\",\n  \"lifecycleState\": \"PUBLISHED\",\n  \"specificContent\": {\n    \"com.linkedin.ugc.ShareContent\": {\n      \"shareCommentary\": {\n        \"text\": \"{{ $json.linkedInPost }}\"\n      },\n      \"shareMediaCategory\": \"ARTICLE\",\n      \"media\": [\n        {\n          \"status\": \"READY\",\n          \"originalUrl\": \"{{ $json.originalUrl }}\",\n          \"title\": {\n            \"text\": \"{{ $json.originalTitle }}\"\n          }\n        }\n      ]\n    }\n  },\n  \"visibility\": {\n    \"com.linkedin.ugc.MemberNetworkVisibility\": \"PUBLIC\"\n  }\n}",
+        "options": {}
+      },
+      "id": "post-linkedin",
+      "name": "Post to LinkedIn",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1320, 220],
+      "notes": "Requires LinkedIn API access token with w_member_social scope.\nReplace YOUR_PERSON_URN with your LinkedIn person URN.\nSet header: Authorization: Bearer <your_token>"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://oauth.reddit.com/api/submit",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "sr",
+              "value": "artificial"
+            },
+            {
+              "name": "kind",
+              "value": "link"
+            },
+            {
+              "name": "title",
+              "value": "={{ $json.redditTitle }}"
+            },
+            {
+              "name": "url",
+              "value": "={{ $json.redditUrl }}"
+            },
+            {
+              "name": "api_type",
+              "value": "json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "post-reddit",
+      "name": "Post to Reddit",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1320, 440],
+      "notes": "Requires Reddit OAuth2 app.\nSet header: Authorization: Bearer <your_token>\nChange 'sr' value to your target subreddit.\nSubreddits to consider: artificial, MachineLearning, technology, singularity"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Log results\nconst results = [];\nfor (const item of $input.all()) {\n  results.push(item.json);\n}\n\nconsole.log('Social posts completed:', JSON.stringify(results, null, 2));\n\nreturn [{ json: { status: 'done', posts_shared: results.length, timestamp: new Date().toISOString() } }];"
+      },
+      "id": "log-results",
+      "name": "Log Results",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1540, 220]
+    }
+  ],
+  "connections": {
+    "Every 15 min Check": {
+      "main": [
+        [
+          {
+            "node": "Generate Ghost JWT",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Ghost JWT": {
+      "main": [
+        [
+          {
+            "node": "Fetch Latest 3 Posts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Latest 3 Posts": {
+      "main": [
+        [
+          {
+            "node": "Filter New Posts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter New Posts": {
+      "main": [
+        [
+          {
+            "node": "New Posts?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "New Posts?": {
+      "main": [
+        [
+          {
+            "node": "Format for Social",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Format for Social": {
+      "main": [
+        [
+          {
+            "node": "Post to X (Twitter)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Post to LinkedIn",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Post to Reddit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post to X (Twitter)": {
+      "main": [
+        [
+          {
+            "node": "Log Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post to LinkedIn": {
+      "main": [
+        [
+          {
+            "node": "Log Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post to Reddit": {
+      "main": [
+        [
+          {
+            "node": "Log Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": [
+    {
+      "name": "hashqy",
+      "id": "1"
+    },
+    {
+      "name": "social-media",
+      "id": "2"
+    }
+  ]
+}
